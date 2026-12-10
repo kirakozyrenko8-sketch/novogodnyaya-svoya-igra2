@@ -1,11 +1,9 @@
 {
   "name": "novogodnyaya-svoya-igra",
   "version": "2.0.0",
-  "description": "Многопользовательская семейная игра «Своя игра» с раундами и финальными ставками",
+  "description": "Многопользовательская новогодняя викторина",
   "main": "server.js",
-  "scripts": {
-    "start": "node server.js"
-  },
+  "scripts": { "start": "node server.js" },
   "dependencies": {
     "express": "^4.21.2",
     "socket.io": "^4.8.1"
