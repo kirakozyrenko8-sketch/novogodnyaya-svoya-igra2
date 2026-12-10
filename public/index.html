@@ -46,6 +46,82 @@ label{display:block;font-size:14px;color:#d9eaf0;margin-top:8px}
 .wreath{color:#d7f4e3}
 @media(min-width:850px){.layout{display:grid;grid-template-columns:2fr 1fr;gap:14px}}
 @media(max-width:520px){main{padding:7px}.panel{padding:12px}.grid{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px}.tile{font-size:18px;min-height:52px}}
+/* ===== ЗИМНИЙ КВИЗ — НОВОГОДНИЙ ДИЗАЙН ===== */
+
+body {
+  background-color: #941b2a !important;
+  background-image:
+    radial-gradient(circle at 20% 30%, #ffffff12 2px, transparent 3px),
+    radial-gradient(circle at 80% 70%, #ffffff12 2px, transparent 3px),
+    repeating-linear-gradient(45deg, #ffffff08 0 2px, transparent 2px 9px) !important;
+  background-size: 35px 35px, 45px 45px, auto !important;
+  color: #fff3df !important;
+}
+
+h1, h2, header {
+  color: #fff0d5 !important;
+  text-shadow: 2px 3px 0 #65101d;
+}
+
+h1 {
+  font-size: clamp(32px, 6vw, 58px) !important;
+  text-align: center;
+  letter-spacing: 3px;
+}
+
+button {
+  background: #f5e5c9 !important;
+  color: #861827 !important;
+  border: 2px solid #d5b98d !important;
+  border-radius: 12px !important;
+  font-weight: bold !important;
+  box-shadow: 0 4px 0 #6c1420 !important;
+}
+
+button:hover {
+  background: #fff5e5 !important;
+  transform: translateY(-2px);
+}
+
+input, select, textarea {
+  background: #fff5e5 !important;
+  color: #54202a !important;
+  border: 2px solid #d5b98d !important;
+  border-radius: 9px !important;
+}
+
+.card, .panel, .question, .category, .tile,
+[class*="card"], [class*="question"], [class*="category"] {
+  border-radius: 14px !important;
+  border: 2px solid #e2c99e !important;
+}
+
+main, section, .panel, .card {
+  --holiday-cream: #fff0d5;
+}
+
+/* Праздничные украшения */
+body::before {
+  content: "✦  🎄  ✧  ✦  ❄  ✧  🎄  ✦";
+  display: block;
+  text-align: center;
+  color: #ffe4a8;
+  font-size: clamp(19px, 3vw, 30px);
+  letter-spacing: 5px;
+  padding: 10px 4px;
+  text-shadow: 0 2px 4px #4c0d16;
+}
+
+body::after {
+  content: "❄  ✧  ✦  ❄";
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  font-size: 27px;
+  color: #ffe5ad;
+  pointer-events: none;
+  z-index: 20;
+}
 </style>
 </head>
 <body>
