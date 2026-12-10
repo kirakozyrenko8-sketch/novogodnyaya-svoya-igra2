@@ -1,68 +1,162 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Новогодняя своя игра</title><script src="/socket.io/socket.io.js"></script>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новогодняя своя игра</title>
+<script src="/socket.io/socket.io.js"></script>
 <style>
-:root{--bg:#101a25;--panel:#1b2b3a;--gold:#f3c969;--red:#a93232;--green:#247a58;--text:#fff8e9}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#28445a,#101a25 65%);color:var(--text);font:16px Arial,sans-serif;min-height:100vh}
-header{text-align:center;padding:18px 12px;color:var(--gold)}h1{margin:4px;font-size:clamp(24px,4vw,42px)}main{max-width:1200px;margin:auto;padding:12px}
-.panel{background:#1b2b3aeF;border:1px solid #536474;border-radius:14px;padding:16px;margin:12px 0}
-button,input,textarea,select{font:inherit;border-radius:8px;padding:10px;border:1px solid #778899}button{cursor:pointer;background:var(--gold);color:#241b0a;font-weight:bold;border:0;margin:4px}button.secondary{background:#496174;color:white}button.danger{background:#a93232;color:white}input,textarea{width:100%;background:#fff;color:#111;margin:4px 0}textarea{min-height:70px}label{display:block;font-size:14px;color:#e5d7b8;margin-top:8px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:120px}.hidden{display:none!important}.muted{color:#c1ced8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.cat{background:#29445b;border-radius:10px;padding:10px}.tile{display:block;width:100%;min-height:54px;background:#d6a93d;color:#211805;font-size:22px}.tile:disabled{background:#45525d;color:#aab2b8;cursor:not-allowed}
-.score{display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #425466}.big{font-size:clamp(22px,4vw,36px);text-align:center}.buzz{background:#a93232!important;color:white!important;font-size:28px;padding:24px;width:100%;min-height:90px}
-.editorRound,.editorCat,.editorQ{border:1px solid #56697a;border-radius:10px;padding:12px;margin:10px 0}.editorQ{background:#243747}.tag{color:var(--gold);font-weight:bold}.status{padding:10px;background:#263f52;border-radius:8px;margin:8px 0}
-@media(min-width:800px){.layout{display:grid;grid-template-columns:2fr 1fr;gap:14px}}
-</style></head><body>
-<header><div>🎄 ✨ СЕМЕЙНАЯ ИГРА ✨ 🎄</div><h1 id="gameTitle">НОВОГОДНЯЯ СВОЯ ИГРА</h1></header>
+:root{--night:#071b2b;--blue:#123b55;--panel:#102d43;--panel2:#17445a;--gold:#ffd978;--gold2:#e8ad42;--red:#b8323c;--green:#287d61;--ice:#dff7ff;--text:#fff8e9}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--text);font:16px/1.45 system-ui,Arial,sans-serif;background:radial-gradient(ellipse at 50% -10%,#28627a 0,#12334a 38%,#071522 78%);background-attachment:fixed}
+body:before{content:"✦  ❄  ✧      ❄       ✦       ❄     ✧";position:fixed;inset:0;pointer-events:none;color:#dff7ff22;font-size:clamp(22px,5vw,54px);letter-spacing:18px;line-height:2.5;overflow:hidden;z-index:-1}
+header{text-align:center;padding:22px 12px 12px;color:var(--gold);text-shadow:0 3px 14px #0008}
+header .eyebrow{letter-spacing:4px;font-size:13px;color:var(--ice)}
+h1{margin:4px;font-size:clamp(26px,5vw,46px);line-height:1.12}
+main{max-width:1320px;margin:auto;padding:12px}
+.panel{background:linear-gradient(145deg,#12344bee,#0c2639f2);border:1px solid #d5bd7655;border-radius:18px;padding:16px;margin:12px 0;box-shadow:0 12px 30px #0003,inset 0 1px #ffffff12}
+h2,h3{color:var(--gold);margin-top:5px}
+button,input,textarea,select{font:inherit;border-radius:10px;padding:11px;border:1px solid #91b6c8}
+button{cursor:pointer;background:linear-gradient(180deg,#ffe6a1,#e7b64f);color:#2c210d;font-weight:800;border:0;margin:4px;box-shadow:0 3px 0 #9c6b24}
+button:hover{filter:brightness(1.08);transform:translateY(-1px)}
+button:disabled{opacity:.42;cursor:not-allowed;filter:grayscale(.7);transform:none}
+button.secondary{background:linear-gradient(180deg,#47758c,#28516b);color:white;box-shadow:0 3px 0 #17384c}
+button.danger{background:linear-gradient(180deg,#df6970,#a92c3b);color:white;box-shadow:0 3px 0 #671c29}
+input,textarea,select{width:100%;background:#f8fbff;color:#142635;margin:4px 0}
+textarea{min-height:76px;resize:vertical}
+label{display:block;font-size:14px;color:#d9eaf0;margin-top:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:120px}
+.hidden{display:none!important}.muted{color:#c2d7e2}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.cat{background:linear-gradient(155deg,#1b526b,#10354d);border:1px solid #8cc9d955;border-radius:14px;padding:10px;box-shadow:inset 0 1px #ffffff18}
+.cat h3{text-align:center;font-size:16px;min-height:42px}
+.tile{display:block;width:100%;min-height:58px;background:linear-gradient(180deg,#ffe8a6,#e8b94f);color:#30220a;font-size:22px;border-radius:11px;margin:7px 0}
+.tile.special{background:linear-gradient(135deg,#d9f6ff,#8ac9db);color:#123347;font-size:16px}
+.tile.secret{background:linear-gradient(135deg,#e7d9ff,#a78bd7);color:#2b1746;font-size:16px}
+.tile:disabled{background:#405461;color:#aab8bf;box-shadow:none}
+.score{display:flex;justify-content:space-between;gap:8px;padding:9px 5px;border-bottom:1px solid #7192a544}
+.big{font-size:clamp(22px,4vw,36px);text-align:center;white-space:pre-wrap;padding:22px 8px}
+.buzz{background:linear-gradient(180deg,#ff7d82,#b92d3b)!important;color:white!important;font-size:clamp(25px,5vw,36px);padding:24px;width:100%;min-height:96px;border:2px solid #ffd4c7;box-shadow:0 5px 0 #681c2b}
+.editorRound,.editorCat,.editorQ{border:1px solid #7ba4b855;border-radius:13px;padding:12px;margin:10px 0;background:#ffffff08}
+.editorQ{background:#071d2b88}
+.tag{color:var(--gold);font-weight:800}
+.status{padding:11px 13px;background:#1c4a60;border:1px solid #8fc6d344;border-radius:11px;margin:8px 0}
+.special-note{color:#e9ddff;font-weight:700}
+.wreath{color:#d7f4e3}
+@media(min-width:850px){.layout{display:grid;grid-template-columns:2fr 1fr;gap:14px}}
+@media(max-width:520px){main{padding:7px}.panel{padding:12px}.grid{grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px}.tile{font-size:18px;min-height:52px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">✦ ❄ ✦ СЕМЕЙНЫЙ НОВОГОДНИЙ ВЕЧЕР ✦ ❄ ✦</div>
+  <h1 id="gameTitle">🎄 НОВОГОДНЯЯ СВОЯ ИГРА 🎄</h1>
+  <div class="wreath">✧ гирлянды • подарки • снежинки • удача ✧</div>
+</header>
 <main>
 <section id="home" class="panel">
-<h2>Добро пожаловать!</h2><div class="row"><button id="hostMode">Я ведущий</button><button id="playerMode" class="secondary">Я участник</button></div>
-<div id="hostSetup" class="hidden"><h3>Подготовка игры</h3><label>Название игры</label><input id="titleInput" value="Новогодняя своя игра"><div id="editor"></div><div class="row"><button id="addRound">＋ Добавить раунд</button><button id="createRoom">Создать комнату</button></div><p class="muted">Можно менять число раундов, категорий и вопросов. Для каждого вопроса укажите баллы и правильный ответ.</p></div>
-<div id="joinSetup" class="hidden"><label>Код комнаты</label><input id="roomCode" maxlength="4" placeholder="Например, A1B2"><label>Ваше имя</label><input id="playerName" maxlength="30" placeholder="Имя"><button id="joinRoom">Подключиться</button></div>
-<div id="homeError" class="status hidden"></div></section>
+  <h2>Добро пожаловать в игру!</h2>
+  <div class="row"><button id="hostMode">🎅 Я ведущий</button><button id="playerMode" class="secondary">🎁 Я участник</button></div>
+  <div id="hostSetup" class="hidden">
+    <h3>Настройка праздничной игры</h3>
+    <label>Название игры</label><input id="titleInput" value="Новогодняя своя игра">
+    <div id="editor"></div>
+    <div class="row"><button id="addRound" class="secondary">＋ Добавить раунд</button><button id="createRoom">Создать комнату ✨</button></div>
+    <p class="muted">Добавляйте и удаляйте раунды, категории и вопросы. Для особых клеток выберите тип «Модификатор» или «Вопрос с секретом».</p>
+  </div>
+  <div id="joinSetup" class="hidden">
+    <label>Код комнаты</label><input id="roomCode" maxlength="4" placeholder="Например, A1B2">
+    <label>Ваше имя</label><input id="playerName" maxlength="30" placeholder="Имя">
+    <button id="joinRoom">Подключиться 🎄</button>
+  </div>
+  <div id="homeError" class="status hidden"></div>
+</section>
+
 <section id="game" class="hidden">
-<div class="panel"><div class="row"><div><span class="tag">КОД КОМНАТЫ:</span> <b id="roomCodeDisplay"></b></div><div id="roundNav"></div></div><div id="status" class="status">Игра готова</div></div>
-<div class="layout"><div class="panel"><div id="board"></div><div id="questionView" class="hidden"><h2 id="questionCategory"></h2><div id="questionText" class="big"></div><div id="answerText" class="status hidden"></div><div id="buzzSlot"></div><div id="hostQuestionControls" class="hidden"><button id="showAnswer" class="secondary">Показать ответ</button><button id="correctBtn">Ответ верный</button><button id="wrongBtn" class="danger">Ответ неверный</button></div></div>
-<div id="finalView" class="hidden"><h2>🏆 ФИНАЛЬНЫЙ РАУНД</h2><div id="finalQuestion" class="big"></div><div id="finalAnswer" class="status hidden"></div><div id="finalHostControls" class="hidden"><button id="showFinalAnswer">Показать правильный ответ</button><button id="resolveFinal">Завершить финал и применить ставки</button></div><div id="stakeForm" class="hidden"><label>Ваша ставка (не больше вашего счёта)</label><input id="stakeAmount" type="number" min="0" step="1"><button id="sendStake">Подтвердить ставку</button><div id="stakeStatus" class="muted"></div></div><div id="finalResults" class="status hidden"></div></div></div>
-<aside class="panel"><h2>Участники и счёт</h2><div id="scores"></div><div id="hostTools" class="hidden"><hr><button id="startFinal" class="secondary">Перейти к финалу</button><button id="backBoard" class="secondary">К игровому полю</button><div id="manualScores"></div><p class="muted">Ведущий может вручную скорректировать счёт.</p></div></aside></div>
+  <div class="panel">
+    <div class="row"><div><span class="tag">КОД КОМНАТЫ:</span> <b id="roomCodeDisplay"></b></div><div id="roundNav"></div></div>
+    <div id="status" class="status">Игра готова</div>
+  </div>
+  <div class="layout">
+    <div class="panel">
+      <div id="board"></div>
+      <div id="questionView" class="hidden">
+        <h2 id="questionCategory"></h2>
+        <div id="questionText" class="big"></div>
+        <div id="answerText" class="status hidden"></div>
+        <div id="buzzSlot"></div>
+        <div id="secretControls" class="hidden status">
+          <b>🎁 Передача секретного вопроса</b>
+          <p class="muted">Выбравший игрок передаёт вопрос другому участнику. Выбери получателя:</p>
+          <div class="row"><select id="secretRecipient"></select><button id="assignSecret">Передать вопрос</button></div>
+        </div>
+        <div id="hostQuestionControls" class="hidden">
+          <button id="showAnswer" class="secondary">Показать ответ</button>
+          <button id="correctBtn">Ответ верный</button>
+          <button id="wrongBtn" class="danger">Ответ неверный</button>
+        </div>
+      </div>
+      <div id="finalView" class="hidden">
+        <h2>🏆 ФИНАЛЬНЫЙ РАУНД</h2>
+        <div id="finalQuestion" class="big"></div>
+        <div id="finalAnswer" class="status hidden"></div>
+        <div id="finalHostControls" class="hidden"><button id="showFinalAnswer">Показать правильный ответ</button><button id="resolveFinal">Завершить финал и применить ставки</button></div>
+        <div id="stakeForm" class="hidden"><label>Ваша ставка (не больше вашего счёта)</label><input id="stakeAmount" type="number" min="0" step="1"><button id="sendStake">Подтвердить ставку</button><div id="stakeStatus" class="muted"></div></div>
+        <div id="finalResults" class="status hidden"></div>
+      </div>
+    </div>
+    <aside class="panel">
+      <h2>🎄 Участники и счёт</h2><div id="scores"></div>
+      <div id="hostTools" class="hidden"><hr><button id="startFinal" class="secondary">Перейти к финалу</button><button id="backBoard" class="secondary">К игровому полю</button><div id="manualScores"></div><p class="muted">Ведущий может вручную скорректировать счёт.</p></div>
+    </aside>
+  </div>
 </section>
 </main>
 <script>
-const socket=io();let role=null,roomState=null,gameDraft={title:"Новогодняя своя игра",rounds:[]};
+const socket=io();
+let role=null,roomState=null,gameDraft={title:"Новогодняя своя игра",rounds:[]};
 const $=id=>document.getElementById(id);
 function uid(){return Math.random().toString(36).slice(2,10)}
-function newQ(i){return{id:uid(),points:(i+1)*100,text:"",answer:""}}
+function newQ(i){return{id:uid(),type:"question",points:(i+1)*100,text:"",answer:""}}
 function newCat(i){return{id:uid(),title:"Категория "+(i+1),questions:[newQ(0),newQ(1),newQ(2),newQ(3),newQ(4)]}}
 function newRound(i){return{id:uid(),title:"Раунд "+(i+1),categories:[newCat(0),newCat(1),newCat(2),newCat(3),newCat(4)]}}
 function initDraft(){gameDraft={title:"Новогодняя своя игра",rounds:[newRound(0),newRound(1)]};renderEditor()}
 function renderEditor(){
- const host=$("editor");host.innerHTML="";
- gameDraft.rounds.forEach((r,ri)=>{
-  const box=document.createElement("div");box.className="editorRound";
-  box.innerHTML=`<div class="row"><div><label>Название раунда</label><input data-rtitle="${ri}" value="${esc(r.title)}"></div><div><button class="danger" data-delround="${ri}">Удалить раунд</button></div></div><div class="tag">Раунд ${ri+1}</div><div data-cats="${ri}"></div><button class="secondary" data-addcat="${ri}">＋ Категория</button>`;
-  host.appendChild(box);const cats=box.querySelector(`[data-cats="${ri}"]`);
-  r.categories.forEach((c,ci)=>{
-   const cb=document.createElement("div");cb.className="editorCat";cb.innerHTML=`<div class="row"><div><label>Категория</label><input data-ctitle="${ri},${ci}" value="${esc(c.title)}"></div><div><button class="danger" data-delcat="${ri},${ci}">Удалить категорию</button></div></div><div data-qs="${ri},${ci}"></div><button class="secondary" data-addq="${ri},${ci}">＋ Вопрос</button>`;
-   cats.appendChild(cb);const qs=cb.querySelector(`[data-qs="${ri},${ci}"]`);
-   c.questions.forEach((q,qi)=>{const qb=document.createElement("div");qb.className="editorQ";qb.innerHTML=`<div class="row"><div><label>Баллы</label><input type="number" min="0" data-points="${ri},${ci},${qi}" value="${q.points}"></div><div><button class="danger" data-delq="${ri},${ci},${qi}">Удалить вопрос</button></div></div><label>Вопрос</label><textarea data-qtext="${ri},${ci},${qi}">${esc(q.text)}</textarea><label>Правильный ответ</label><input data-answer="${ri},${ci},${qi}" value="${esc(q.answer)}">`;qs.appendChild(qb)});
+  const host=$("editor");host.innerHTML="";
+  gameDraft.rounds.forEach((r,ri)=>{
+    const box=document.createElement("div");box.className="editorRound";
+    box.innerHTML=`<div class="row"><div><label>Название раунда</label><input data-rtitle="${ri}" value="${esc(r.title)}"></div><div><button class="danger" data-delround="${ri}">Удалить раунд</button></div></div><div class="tag">Раунд ${ri+1}</div><div data-cats="${ri}"></div><button class="secondary" data-addcat="${ri}">＋ Категория</button>`;
+    host.appendChild(box);const cats=box.querySelector(`[data-cats="${ri}"]`);
+    r.categories.forEach((c,ci)=>{
+      const cb=document.createElement("div");cb.className="editorCat";
+      cb.innerHTML=`<div class="row"><div><label>Категория</label><input data-ctitle="${ri},${ci}" value="${esc(c.title)}"></div><div><button class="danger" data-delcat="${ri},${ci}">Удалить категорию</button></div></div><div data-qs="${ri},${ci}"></div><button class="secondary" data-addq="${ri},${ci}">＋ Вопрос / особая клетка</button>`;
+      cats.appendChild(cb);const qs=cb.querySelector(`[data-qs="${ri},${ci}"]`);
+      c.questions.forEach((q,qi)=>{
+        const qb=document.createElement("div");qb.className="editorQ";
+        qb.innerHTML=`<div class="row"><div><label>Тип клетки</label><select data-type="${ri},${ci},${qi}"><option value="question">Обычный вопрос</option><option value="modifier">🎲 Модификатор</option><option value="secret">🎁 Вопрос с секретом</option></select></div><div><label>Баллы</label><input type="number" min="0" data-points="${ri},${ci},${qi}" value="${q.points}"></div><div><button class="danger" data-delq="${ri},${ci},${qi}">Удалить</button></div></div><label>Текст вопроса (для модификатора можно оставить пустым)</label><textarea data-qtext="${ri},${ci},${qi}">${esc(q.text)}</textarea><label>Правильный ответ</label><input data-answer="${ri},${ci},${qi}" value="${esc(q.answer)}">`;
+        qs.appendChild(qb);qb.querySelector(`[data-type]`).value=q.type||"question";
+      });
+    });
   });
- });
- host.querySelectorAll("input,textarea").forEach(el=>el.addEventListener("change",()=>syncEditor()));
- host.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
-  const d=b.dataset;
-  if(d.delround!==undefined)gameDraft.rounds.splice(+d.delround,1);
-  if(d.addcat!==undefined)gameDraft.rounds[+d.addcat].categories.push(newCat(gameDraft.rounds[+d.addcat].categories.length));
-  if(d.delcat){let [r,c]=d.delcat.split(",").map(Number);gameDraft.rounds[r].categories.splice(c,1)}
-  if(d.addq){let [r,c]=d.addq.split(",").map(Number);gameDraft.rounds[r].categories[c].questions.push(newQ(gameDraft.rounds[r].categories[c].questions.length))}
-  if(d.delq){let [r,c,q]=d.delq.split(",").map(Number);gameDraft.rounds[r].categories[c].questions.splice(q,1)}
-  renderEditor();
- }));
+  host.querySelectorAll("input,textarea,select").forEach(el=>el.addEventListener("change",syncEditor));
+  host.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+    syncEditor();const d=b.dataset;
+    if(d.delround!==undefined)gameDraft.rounds.splice(+d.delround,1);
+    if(d.addcat!==undefined)gameDraft.rounds[+d.addcat].categories.push(newCat(gameDraft.rounds[+d.addcat].categories.length));
+    if(d.delcat){let [r,c]=d.delcat.split(",").map(Number);gameDraft.rounds[r].categories.splice(c,1)}
+    if(d.addq){let [r,c]=d.addq.split(",").map(Number);gameDraft.rounds[r].categories[c].questions.push(newQ(gameDraft.rounds[r].categories[c].questions.length))}
+    if(d.delq){let [r,c,q]=d.delq.split(",").map(Number);gameDraft.rounds[r].categories[c].questions.splice(q,1)}
+    renderEditor();
+  }));
 }
 function syncEditor(){
- document.querySelectorAll("[data-rtitle]").forEach(e=>gameDraft.rounds[+e.dataset.rtitle].title=e.value);
- document.querySelectorAll("[data-ctitle]").forEach(e=>{let [r,c]=e.dataset.ctitle.split(",").map(Number);gameDraft.rounds[r].categories[c].title=e.value});
- document.querySelectorAll("[data-points]").forEach(e=>{let [r,c,q]=e.dataset.points.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].points=Math.max(0,+e.value||0)});
- document.querySelectorAll("[data-qtext]").forEach(e=>{let [r,c,q]=e.dataset.qtext.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].text=e.value});
- document.querySelectorAll("[data-answer]").forEach(e=>{let [r,c,q]=e.dataset.answer.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].answer=e.value});
+  document.querySelectorAll("[data-rtitle]").forEach(e=>gameDraft.rounds[+e.dataset.rtitle].title=e.value);
+  document.querySelectorAll("[data-ctitle]").forEach(e=>{let [r,c]=e.dataset.ctitle.split(",").map(Number);gameDraft.rounds[r].categories[c].title=e.value});
+  document.querySelectorAll("[data-type]").forEach(e=>{let [r,c,q]=e.dataset.type.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].type=e.value});
+  document.querySelectorAll("[data-points]").forEach(e=>{let [r,c,q]=e.dataset.points.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].points=Math.max(0,+e.value||0)});
+  document.querySelectorAll("[data-qtext]").forEach(e=>{let [r,c,q]=e.dataset.qtext.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].text=e.value});
+  document.querySelectorAll("[data-answer]").forEach(e=>{let [r,c,q]=e.dataset.answer.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].answer=e.value});
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
 $("hostMode").onclick=()=>{$("hostSetup").classList.remove("hidden");$("joinSetup").classList.add("hidden");if(!gameDraft.rounds.length)initDraft()};
@@ -73,25 +167,71 @@ $("joinRoom").onclick=()=>socket.emit("player:join",{code:$("roomCode").value.tr
 function showError(s){$("homeError").textContent=s;$("homeError").classList.remove("hidden")}
 function showGame(s){$("home").classList.add("hidden");$("game").classList.remove("hidden");render(s)}
 socket.on("state",render);
-function render(s){roomState=s;if(!$("game").classList.contains("hidden")){}else{$("home").classList.add("hidden");$("game").classList.remove("hidden")}
- $("gameTitle").textContent=s.title;$("roomCodeDisplay").textContent=s.code;
- $("hostTools").classList.toggle("hidden",role!=="host");
- $("roundNav").innerHTML=role==="host"?s.game.rounds.map((r,i)=>`<button class="secondary" data-round="${i}">${i+1}. ${esc(r.title)}</button>`).join(""):"Раунд "+(s.roundIndex+1)+" из "+s.game.rounds.length;
- $("roundNav").querySelectorAll("[data-round]").forEach(b=>b.onclick=()=>socket.emit("host:round",{index:+b.dataset.round}));
- $("scores").innerHTML=s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${esc(p.name)} ${p.online?"":"(не в сети)"}</span><b>${p.score}</b></div>`).join("")||"Пока никто не подключился";
- $("manualScores").innerHTML=s.players.map(p=>`<div class="row"><span>${esc(p.name)}</span><button class="secondary" data-score="${p.id},100">+100</button><button class="secondary" data-score="${p.id},-100">−100</button></div>`).join("");
- $("manualScores").querySelectorAll("[data-score]").forEach(b=>b.onclick=()=>{let [id,d]=b.dataset.score.split(",");socket.emit("host:score",{playerId:id,delta:+d})});
- $("board").classList.toggle("hidden",s.phase!=="board");$("questionView").classList.toggle("hidden",s.phase!=="question");$("finalView").classList.toggle("hidden",s.phase!=="final");
- $("status").textContent=s.phase==="question"?(s.buzz?`Первым нажал: ${s.buzz.playerName}`:"Игроки могут нажимать кнопку «ОТВЕТИТЬ»"):(s.phase==="final"?"Финальный раунд":"Игровое поле");
- if(s.phase==="board"){const r=s.game.rounds[s.roundIndex];$("board").innerHTML=`<h2>${esc(r?.title||"Раунд")}</h2><div class="grid">${(r?.categories||[]).map(c=>`<div class="cat"><h3>${esc(c.title)}</h3>${c.questions.map(q=>{let used=s.used.includes(q.id);return `<button class="tile" ${used||role!=="host"?"disabled":""} data-q="${c.id},${q.id}">${used?"✓":q.points}</button>`}).join("")}</div>`).join("")}</div>`;
- $("board").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{let [categoryId,questionId]=b.dataset.q.split(",");socket.emit("host:question",{categoryId,questionId})});
- }
- if(s.phase==="question"&&s.current){$("questionCategory").textContent=s.current.categoryTitle+" · "+s.current.question.points+" баллов";$("questionText").textContent=s.current.question.text;$("answerText").textContent="Правильный ответ: "+s.current.question.answer;$("answerText").classList.add("hidden");$("hostQuestionControls").classList.toggle("hidden",role!=="host");$("showAnswer").onclick=()=>$("answerText").classList.remove("hidden");$("correctBtn").onclick=()=>socket.emit("host:resolve",{correct:true});$("wrongBtn").onclick=()=>socket.emit("host:resolve",{correct:false});
- if(role==="player"){$("buzzSlot").innerHTML=`<button id="buzzBtn" class="buzz" ${s.buzz?"disabled":""}>ОТВЕТИТЬ</button>`;$("buzzBtn").onclick=()=>socket.emit("player:buzz",{},()=>{})}else{$("buzzSlot").innerHTML=""}
- }
- if(s.phase==="final"){const f=s.final;$("finalQuestion").textContent=f.question;$("finalHostControls").classList.toggle("hidden",role!=="host"||f.resolved);$("stakeForm").classList.toggle("hidden",role!=="player"||f.resolved);$("finalAnswer").textContent="Правильный ответ: "+f.answer;$("showFinalAnswer").onclick=()=>$("finalAnswer").classList.remove("hidden");$("resolveFinal").onclick=()=>{let results={};s.players.forEach(p=>{let v=confirm(`${p.name}: ответ правильный? OK — да, Отмена — нет`);results[p.id]=v});socket.emit("host:finalResolve",{results})};$("sendStake").onclick=()=>socket.emit("player:stake",{amount:+$("stakeAmount").value},res=>{$("stakeStatus").textContent=res.ok?"Ставка принята":res.error});$("finalResults").classList.toggle("hidden",!f.resolved);if(f.resolved)$("finalResults").textContent="Финал завершён. Итоговый счёт обновлён."}
+function render(s){
+  if(!s)return;roomState=s;
+  if($("game").classList.contains("hidden")){$("home").classList.add("hidden");$("game").classList.remove("hidden")}
+  $("gameTitle").textContent="🎄 "+s.title;$("roomCodeDisplay").textContent=s.code;
+  $("hostTools").classList.toggle("hidden",role!=="host");
+  $("roundNav").innerHTML=role==="host"?s.game.rounds.map((r,i)=>`<button class="secondary" data-round="${i}">${i+1}. ${esc(r.title)}</button>`).join(""):"Раунд "+(s.roundIndex+1)+" из "+s.game.rounds.length;
+  $("roundNav").querySelectorAll("[data-round]").forEach(b=>b.onclick=()=>socket.emit("host:round",{index:+b.dataset.round}));
+  $("scores").innerHTML=s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${esc(p.name)} ${p.online?"":"(не в сети)"}</span><b>${p.score}</b></div>`).join("")||"Пока никто не подключился";
+  $("manualScores").innerHTML=s.players.map(p=>`<div class="row"><span>${esc(p.name)}</span><button class="secondary" data-score="${p.id},100">+100</button><button class="secondary" data-score="${p.id},-100">−100</button></div>`).join("");
+  $("manualScores").querySelectorAll("[data-score]").forEach(b=>b.onclick=()=>{let [id,d]=b.dataset.score.split(",");socket.emit("host:score",{playerId:id,delta:+d})});
+  $("board").classList.toggle("hidden",s.phase!=="board");
+  $("questionView").classList.toggle("hidden",!["question","secretAssign"].includes(s.phase));
+  $("finalView").classList.toggle("hidden",s.phase!=="final");
+  const defaultStatus=s.phase==="question"?(s.buzz?`Первым нажал: ${s.buzz.playerName}`:"Игроки могут нажимать кнопку «ОТВЕТИТЬ»"):(s.phase==="secretAssign"?"Выбравший игрок передаёт секретный вопрос":(s.phase==="final"?"Финальный раунд":"Игровое поле"));
+  $("status").textContent=s.notice||defaultStatus;
+  if(s.phase==="board"){
+    const r=s.game.rounds[s.roundIndex];
+    $("board").innerHTML=`<h2>❄ ${esc(r?.title||"Раунд")} ❄</h2><div class="grid">${(r?.categories||[]).map(c=>`<div class="cat"><h3>${esc(c.title)}</h3>${c.questions.map(q=>{let used=s.used.includes(q.id);let label=q.type==="modifier"?"🎲 МОДИФИКАТОР":q.type==="secret"?"🎁 СЕКРЕТ":q.points;return `<button class="tile ${q.type==="modifier"?"special":q.type==="secret"?"secret":""}" ${used||role!=="host"?"disabled":""} data-q="${c.id},${q.id}">${used?"✓":label}</button>`}).join("")}</div>`).join("")}</div>`;
+    $("board").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{let [categoryId,questionId]=b.dataset.q.split(",");socket.emit("host:question",{categoryId,questionId})});
+  }
+  if(["question","secretAssign"].includes(s.phase)&&s.current){
+    const q=s.current.question;
+    const typeLabel=q.type==="modifier"?"🎲 МОДИФИКАТОР":q.type==="secret"?"🎁 ВОПРОС С СЕКРЕТОМ":`${q.points} баллов`;
+    $("questionCategory").textContent=s.current.categoryTitle+" · "+typeLabel;
+    $("questionText").textContent=q.type==="modifier"?"Кто первым нажмёт кнопку, тот получит случайный модификатор!":q.text;
+    $("answerText").textContent="Правильный ответ: "+q.answer;
+    $("answerText").classList.add("hidden");
+    $("hostQuestionControls").classList.toggle("hidden",role!=="host"||s.phase!=="question"||!s.buzz);
+    $("showAnswer").onclick=()=>$("answerText").classList.remove("hidden");
+    $("correctBtn").onclick=()=>socket.emit("host:resolve",{correct:true});
+    $("wrongBtn").onclick=()=>socket.emit("host:resolve",{correct:false});
+    const canAssign=role==="host"&&s.phase==="secretAssign";
+    $("secretControls").classList.toggle("hidden",!canAssign);
+    if(canAssign){
+      const chooser=s.secretChooserId;
+      const choices=s.players.filter(p=>p.id!==chooser&&p.online);
+      $("secretRecipient").innerHTML=choices.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
+      $("assignSecret").disabled=choices.length===0;
+      $("assignSecret").onclick=()=>socket.emit("host:secretAssign",{playerId:$("secretRecipient").value});
+    }
+    if(role==="player"){
+      const tried=(s.buzzed||[]).includes(socket.id);
+      const isChooser=s.secretChooserId===socket.id;
+      const waitingSecret=s.phase==="secretAssign";
+      const blocked=!!s.buzz||tried||waitingSecret;
+      $("buzzSlot").innerHTML=`<button id="buzzBtn" class="buzz" ${blocked?"disabled":""}>${tried?"ВЫ УЖЕ ОТВЕЧАЛИ":waitingSecret?"ПЕРЕДАЧА СЕКРЕТА":"ОТВЕТИТЬ"}</button>${tried?'<div class="muted">На этот вопрос вы уже отвечали. Ждите следующего.</div>':""}`;
+      if(!blocked)$("buzzBtn").onclick=()=>socket.emit("player:buzz",{},()=>{});
+    }else{$("buzzSlot").innerHTML=""}
+  }
+  if(s.phase==="final"){
+    const f=s.final;
+    $("finalQuestion").textContent=f.question;
+    $("finalHostControls").classList.toggle("hidden",role!=="host"||f.resolved);
+    $("stakeForm").classList.toggle("hidden",role!=="player"||f.resolved);
+    $("finalAnswer").textContent="Правильный ответ: "+f.answer;
+    $("showFinalAnswer").onclick=()=>$("finalAnswer").classList.remove("hidden");
+    $("resolveFinal").onclick=()=>{let results={};s.players.forEach(p=>{let v=confirm(`${p.name}: ответ правильный? OK — да, Отмена — нет`);results[p.id]=v});socket.emit("host:finalResolve",{results})};
+    $("sendStake").onclick=()=>socket.emit("player:stake",{amount:+$("stakeAmount").value},res=>{$("stakeStatus").textContent=res.ok?"Ставка принята":res.error});
+    $("finalResults").classList.toggle("hidden",!f.resolved);
+    if(f.resolved)$("finalResults").textContent="Финал завершён. Итоговый счёт обновлён.";
+  }
 }
 $("startFinal").onclick=()=>{let question=prompt("Введите финальный вопрос","Что принято загадывать под бой курантов?");if(question===null)return;let answer=prompt("Введите правильный ответ","Желание");if(answer===null)return;socket.emit("host:final",{question,answer})};
 $("backBoard").onclick=()=>socket.emit("host:round",{index:roomState?.roundIndex||0});
 initDraft();
-</script></body></html>
+</script>
+</body>
+</html>
