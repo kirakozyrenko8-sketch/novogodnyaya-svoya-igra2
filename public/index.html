@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новогодняя своя игра</title><script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--bg:#101a25;--panel:#1b2b3a;--gold:#f3c969;--red:#a93232;--green:#247a58;--text:#fff8e9}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#28445a,#101a25 65%);color:var(--text);font:16px Arial,sans-serif;min-height:100vh}
+header{text-align:center;padding:18px 12px;color:var(--gold)}h1{margin:4px;font-size:clamp(24px,4vw,42px)}main{max-width:1200px;margin:auto;padding:12px}
+.panel{background:#1b2b3aeF;border:1px solid #536474;border-radius:14px;padding:16px;margin:12px 0}
+button,input,textarea,select{font:inherit;border-radius:8px;padding:10px;border:1px solid #778899}button{cursor:pointer;background:var(--gold);color:#241b0a;font-weight:bold;border:0;margin:4px}button.secondary{background:#496174;color:white}button.danger{background:#a93232;color:white}input,textarea{width:100%;background:#fff;color:#111;margin:4px 0}textarea{min-height:70px}label{display:block;font-size:14px;color:#e5d7b8;margin-top:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:120px}.hidden{display:none!important}.muted{color:#c1ced8}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.cat{background:#29445b;border-radius:10px;padding:10px}.tile{display:block;width:100%;min-height:54px;background:#d6a93d;color:#211805;font-size:22px}.tile:disabled{background:#45525d;color:#aab2b8;cursor:not-allowed}
+.score{display:flex;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid #425466}.big{font-size:clamp(22px,4vw,36px);text-align:center}.buzz{background:#a93232!important;color:white!important;font-size:28px;padding:24px;width:100%;min-height:90px}
+.editorRound,.editorCat,.editorQ{border:1px solid #56697a;border-radius:10px;padding:12px;margin:10px 0}.editorQ{background:#243747}.tag{color:var(--gold);font-weight:bold}.status{padding:10px;background:#263f52;border-radius:8px;margin:8px 0}
+@media(min-width:800px){.layout{display:grid;grid-template-columns:2fr 1fr;gap:14px}}
+</style></head><body>
+<header><div>🎄 ✨ СЕМЕЙНАЯ ИГРА ✨ 🎄</div><h1 id="gameTitle">НОВОГОДНЯЯ СВОЯ ИГРА</h1></header>
+<main>
+<section id="home" class="panel">
+<h2>Добро пожаловать!</h2><div class="row"><button id="hostMode">Я ведущий</button><button id="playerMode" class="secondary">Я участник</button></div>
+<div id="hostSetup" class="hidden"><h3>Подготовка игры</h3><label>Название игры</label><input id="titleInput" value="Новогодняя своя игра"><div id="editor"></div><div class="row"><button id="addRound">＋ Добавить раунд</button><button id="createRoom">Создать комнату</button></div><p class="muted">Можно менять число раундов, категорий и вопросов. Для каждого вопроса укажите баллы и правильный ответ.</p></div>
+<div id="joinSetup" class="hidden"><label>Код комнаты</label><input id="roomCode" maxlength="4" placeholder="Например, A1B2"><label>Ваше имя</label><input id="playerName" maxlength="30" placeholder="Имя"><button id="joinRoom">Подключиться</button></div>
+<div id="homeError" class="status hidden"></div></section>
+<section id="game" class="hidden">
+<div class="panel"><div class="row"><div><span class="tag">КОД КОМНАТЫ:</span> <b id="roomCodeDisplay"></b></div><div id="roundNav"></div></div><div id="status" class="status">Игра готова</div></div>
+<div class="layout"><div class="panel"><div id="board"></div><div id="questionView" class="hidden"><h2 id="questionCategory"></h2><div id="questionText" class="big"></div><div id="answerText" class="status hidden"></div><div id="buzzSlot"></div><div id="hostQuestionControls" class="hidden"><button id="showAnswer" class="secondary">Показать ответ</button><button id="correctBtn">Ответ верный</button><button id="wrongBtn" class="danger">Ответ неверный</button></div></div>
+<div id="finalView" class="hidden"><h2>🏆 ФИНАЛЬНЫЙ РАУНД</h2><div id="finalQuestion" class="big"></div><div id="finalAnswer" class="status hidden"></div><div id="finalHostControls" class="hidden"><button id="showFinalAnswer">Показать правильный ответ</button><button id="resolveFinal">Завершить финал и применить ставки</button></div><div id="stakeForm" class="hidden"><label>Ваша ставка (не больше вашего счёта)</label><input id="stakeAmount" type="number" min="0" step="1"><button id="sendStake">Подтвердить ставку</button><div id="stakeStatus" class="muted"></div></div><div id="finalResults" class="status hidden"></div></div></div>
+<aside class="panel"><h2>Участники и счёт</h2><div id="scores"></div><div id="hostTools" class="hidden"><hr><button id="startFinal" class="secondary">Перейти к финалу</button><button id="backBoard" class="secondary">К игровому полю</button><div id="manualScores"></div><p class="muted">Ведущий может вручную скорректировать счёт.</p></div></aside></div>
+</section>
+</main>
+<script>
+const socket=io();let role=null,roomState=null,gameDraft={title:"Новогодняя своя игра",rounds:[]};
+const $=id=>document.getElementById(id);
+function uid(){return Math.random().toString(36).slice(2,10)}
+function newQ(i){return{id:uid(),points:(i+1)*100,text:"",answer:""}}
+function newCat(i){return{id:uid(),title:"Категория "+(i+1),questions:[newQ(0),newQ(1),newQ(2),newQ(3),newQ(4)]}}
+function newRound(i){return{id:uid(),title:"Раунд "+(i+1),categories:[newCat(0),newCat(1),newCat(2),newCat(3),newCat(4)]}}
+function initDraft(){gameDraft={title:"Новогодняя своя игра",rounds:[newRound(0),newRound(1)]};renderEditor()}
+function renderEditor(){
+ const host=$("editor");host.innerHTML="";
+ gameDraft.rounds.forEach((r,ri)=>{
+  const box=document.createElement("div");box.className="editorRound";
+  box.innerHTML=`<div class="row"><div><label>Название раунда</label><input data-rtitle="${ri}" value="${esc(r.title)}"></div><div><button class="danger" data-delround="${ri}">Удалить раунд</button></div></div><div class="tag">Раунд ${ri+1}</div><div data-cats="${ri}"></div><button class="secondary" data-addcat="${ri}">＋ Категория</button>`;
+  host.appendChild(box);const cats=box.querySelector(`[data-cats="${ri}"]`);
+  r.categories.forEach((c,ci)=>{
+   const cb=document.createElement("div");cb.className="editorCat";cb.innerHTML=`<div class="row"><div><label>Категория</label><input data-ctitle="${ri},${ci}" value="${esc(c.title)}"></div><div><button class="danger" data-delcat="${ri},${ci}">Удалить категорию</button></div></div><div data-qs="${ri},${ci}"></div><button class="secondary" data-addq="${ri},${ci}">＋ Вопрос</button>`;
+   cats.appendChild(cb);const qs=cb.querySelector(`[data-qs="${ri},${ci}"]`);
+   c.questions.forEach((q,qi)=>{const qb=document.createElement("div");qb.className="editorQ";qb.innerHTML=`<div class="row"><div><label>Баллы</label><input type="number" min="0" data-points="${ri},${ci},${qi}" value="${q.points}"></div><div><button class="danger" data-delq="${ri},${ci},${qi}">Удалить вопрос</button></div></div><label>Вопрос</label><textarea data-qtext="${ri},${ci},${qi}">${esc(q.text)}</textarea><label>Правильный ответ</label><input data-answer="${ri},${ci},${qi}" value="${esc(q.answer)}">`;qs.appendChild(qb)});
+  });
+ });
+ host.querySelectorAll("input,textarea").forEach(el=>el.addEventListener("change",()=>syncEditor()));
+ host.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{
+  const d=b.dataset;
+  if(d.delround!==undefined)gameDraft.rounds.splice(+d.delround,1);
+  if(d.addcat!==undefined)gameDraft.rounds[+d.addcat].categories.push(newCat(gameDraft.rounds[+d.addcat].categories.length));
+  if(d.delcat){let [r,c]=d.delcat.split(",").map(Number);gameDraft.rounds[r].categories.splice(c,1)}
+  if(d.addq){let [r,c]=d.addq.split(",").map(Number);gameDraft.rounds[r].categories[c].questions.push(newQ(gameDraft.rounds[r].categories[c].questions.length))}
+  if(d.delq){let [r,c,q]=d.delq.split(",").map(Number);gameDraft.rounds[r].categories[c].questions.splice(q,1)}
+  renderEditor();
+ }));
+}
+function syncEditor(){
+ document.querySelectorAll("[data-rtitle]").forEach(e=>gameDraft.rounds[+e.dataset.rtitle].title=e.value);
+ document.querySelectorAll("[data-ctitle]").forEach(e=>{let [r,c]=e.dataset.ctitle.split(",").map(Number);gameDraft.rounds[r].categories[c].title=e.value});
+ document.querySelectorAll("[data-points]").forEach(e=>{let [r,c,q]=e.dataset.points.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].points=Math.max(0,+e.value||0)});
+ document.querySelectorAll("[data-qtext]").forEach(e=>{let [r,c,q]=e.dataset.qtext.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].text=e.value});
+ document.querySelectorAll("[data-answer]").forEach(e=>{let [r,c,q]=e.dataset.answer.split(",").map(Number);gameDraft.rounds[r].categories[c].questions[q].answer=e.value});
+}
+function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]))}
+$("hostMode").onclick=()=>{$("hostSetup").classList.remove("hidden");$("joinSetup").classList.add("hidden");if(!gameDraft.rounds.length)initDraft()};
+$("playerMode").onclick=()=>{$("joinSetup").classList.remove("hidden");$("hostSetup").classList.add("hidden")};
+$("addRound").onclick=()=>{syncEditor();gameDraft.rounds.push(newRound(gameDraft.rounds.length));renderEditor()};
+$("createRoom").onclick=()=>{syncEditor();gameDraft.title=$("titleInput").value||"Своя игра";if(!gameDraft.rounds.length){showError("Добавьте хотя бы один раунд.");return}socket.emit("host:create",{game:gameDraft},res=>{if(!res?.ok){showError("Не удалось создать комнату");return}role="host";showGame(res.state)})};
+$("joinRoom").onclick=()=>socket.emit("player:join",{code:$("roomCode").value.trim().toUpperCase(),name:$("playerName").value},res=>{if(!res?.ok){showError(res?.error||"Не удалось подключиться");return}role="player";showGame(res.state)});
+function showError(s){$("homeError").textContent=s;$("homeError").classList.remove("hidden")}
+function showGame(s){$("home").classList.add("hidden");$("game").classList.remove("hidden");render(s)}
+socket.on("state",render);
+function render(s){roomState=s;if(!$("game").classList.contains("hidden")){}else{$("home").classList.add("hidden");$("game").classList.remove("hidden")}
+ $("gameTitle").textContent=s.title;$("roomCodeDisplay").textContent=s.code;
+ $("hostTools").classList.toggle("hidden",role!=="host");
+ $("roundNav").innerHTML=role==="host"?s.game.rounds.map((r,i)=>`<button class="secondary" data-round="${i}">${i+1}. ${esc(r.title)}</button>`).join(""):"Раунд "+(s.roundIndex+1)+" из "+s.game.rounds.length;
+ $("roundNav").querySelectorAll("[data-round]").forEach(b=>b.onclick=()=>socket.emit("host:round",{index:+b.dataset.round}));
+ $("scores").innerHTML=s.players.slice().sort((a,b)=>b.score-a.score).map(p=>`<div class="score"><span>${esc(p.name)} ${p.online?"":"(не в сети)"}</span><b>${p.score}</b></div>`).join("")||"Пока никто не подключился";
+ $("manualScores").innerHTML=s.players.map(p=>`<div class="row"><span>${esc(p.name)}</span><button class="secondary" data-score="${p.id},100">+100</button><button class="secondary" data-score="${p.id},-100">−100</button></div>`).join("");
+ $("manualScores").querySelectorAll("[data-score]").forEach(b=>b.onclick=()=>{let [id,d]=b.dataset.score.split(",");socket.emit("host:score",{playerId:id,delta:+d})});
+ $("board").classList.toggle("hidden",s.phase!=="board");$("questionView").classList.toggle("hidden",s.phase!=="question");$("finalView").classList.toggle("hidden",s.phase!=="final");
+ $("status").textContent=s.phase==="question"?(s.buzz?`Первым нажал: ${s.buzz.playerName}`:"Игроки могут нажимать кнопку «ОТВЕТИТЬ»"):(s.phase==="final"?"Финальный раунд":"Игровое поле");
+ if(s.phase==="board"){const r=s.game.rounds[s.roundIndex];$("board").innerHTML=`<h2>${esc(r?.title||"Раунд")}</h2><div class="grid">${(r?.categories||[]).map(c=>`<div class="cat"><h3>${esc(c.title)}</h3>${c.questions.map(q=>{let used=s.used.includes(q.id);return `<button class="tile" ${used||role!=="host"?"disabled":""} data-q="${c.id},${q.id}">${used?"✓":q.points}</button>`}).join("")}</div>`).join("")}</div>`;
+ $("board").querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{let [categoryId,questionId]=b.dataset.q.split(",");socket.emit("host:question",{categoryId,questionId})});
+ }
+ if(s.phase==="question"&&s.current){$("questionCategory").textContent=s.current.categoryTitle+" · "+s.current.question.points+" баллов";$("questionText").textContent=s.current.question.text;$("answerText").textContent="Правильный ответ: "+s.current.question.answer;$("answerText").classList.add("hidden");$("hostQuestionControls").classList.toggle("hidden",role!=="host");$("showAnswer").onclick=()=>$("answerText").classList.remove("hidden");$("correctBtn").onclick=()=>socket.emit("host:resolve",{correct:true});$("wrongBtn").onclick=()=>socket.emit("host:resolve",{correct:false});
+ if(role==="player"){$("buzzSlot").innerHTML=`<button id="buzzBtn" class="buzz" ${s.buzz?"disabled":""}>ОТВЕТИТЬ</button>`;$("buzzBtn").onclick=()=>socket.emit("player:buzz",{},()=>{})}else{$("buzzSlot").innerHTML=""}
+ }
+ if(s.phase==="final"){const f=s.final;$("finalQuestion").textContent=f.question;$("finalHostControls").classList.toggle("hidden",role!=="host"||f.resolved);$("stakeForm").classList.toggle("hidden",role!=="player"||f.resolved);$("finalAnswer").textContent="Правильный ответ: "+f.answer;$("showFinalAnswer").onclick=()=>$("finalAnswer").classList.remove("hidden");$("resolveFinal").onclick=()=>{let results={};s.players.forEach(p=>{let v=confirm(`${p.name}: ответ правильный? OK — да, Отмена — нет`);results[p.id]=v});socket.emit("host:finalResolve",{results})};$("sendStake").onclick=()=>socket.emit("player:stake",{amount:+$("stakeAmount").value},res=>{$("stakeStatus").textContent=res.ok?"Ставка принята":res.error});$("finalResults").classList.toggle("hidden",!f.resolved);if(f.resolved)$("finalResults").textContent="Финал завершён. Итоговый счёт обновлён."}
+}
+$("startFinal").onclick=()=>{let question=prompt("Введите финальный вопрос","Что принято загадывать под бой курантов?");if(question===null)return;let answer=prompt("Введите правильный ответ","Желание");if(answer===null)return;socket.emit("host:final",{question,answer})};
+$("backBoard").onclick=()=>socket.emit("host:round",{index:roomState?.roundIndex||0});
+initDraft();
+</script></body></html>
