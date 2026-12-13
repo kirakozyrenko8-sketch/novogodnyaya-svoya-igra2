@@ -1,11 +1,9 @@
 {
-  "name": "novogodnyaya-svoya-igra",
-  "version": "2.0.0",
-  "description": "Многопользовательская новогодняя викторина",
+  "name": "zimniy-kviz-family-game",
+  "version": "3.0.0",
+  "description": "Многопользовательский семейный зимний квиз с импортом Excel",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": {
-    "express": "^4.21.2",
-    "socket.io": "^4.8.1"
-  }
+  "scripts": {"start": "node server.js"},
+  "dependencies": {"express": "^4.21.2", "socket.io": "^4.8.1"},
+  "engines": {"node": ">=18"}
 }

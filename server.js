@@ -1,324 +1,54 @@
-const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
-const crypto = require("crypto");
-
+const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
+const crypto = require('crypto');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
-app.use(express.static("public"));
+app.use(express.static('public'));
+app.use(express.json({limit:'2mb'}));
 const rooms = new Map();
-
-function code() {
-  return Math.random().toString(36).slice(2, 6).toUpperCase();
-}
-function cleanGame(g) {
-  const rounds = Array.isArray(g?.rounds) ? g.rounds : [];
-  return {
-    title: String(g?.title || "Новогодняя своя игра").slice(0, 100),
-    rounds: rounds.map((r, ri) => ({
-      id: String(r.id || crypto.randomUUID()),
-      title: String(r.title || `Раунд ${ri + 1}`).slice(0, 80),
-      categories: (Array.isArray(r.categories) ? r.categories : []).map((c, ci) => ({
-        id: String(c.id || crypto.randomUUID()),
-        title: String(c.title || `Категория ${ci + 1}`).slice(0, 80),
-        questions: (Array.isArray(c.questions) ? c.questions : []).map((q, qi) => ({
-          id: String(q.id || crypto.randomUUID()),
-          type: ["question", "modifier", "secret"].includes(q.type) ? q.type : "question",
-          points: Math.max(0, Math.min(100000, Number(q.points) || (qi + 1) * 100)),
-          text: String(q.text || ""),
-          answer: String(q.answer || "")
-        }))
+const uid = () => crypto.randomUUID();
+const makeCode = () => Math.random().toString(36).slice(2,6).toUpperCase();
+function cleanGame(g={}) {
+  const rounds = Array.isArray(g.rounds) ? g.rounds : [];
+  return { title:String(g.title || 'Зимний квиз').slice(0,100), rounds:rounds.map((r,ri)=>({
+    id:String(r.id||uid()), title:String(r.title||`Раунд ${ri+1}`).slice(0,80),
+    categories:(Array.isArray(r.categories)?r.categories:[]).map((c,ci)=>({
+      id:String(c.id||uid()), title:String(c.title||`Категория ${ci+1}`).slice(0,80),
+      questions:(Array.isArray(c.questions)?c.questions:[]).map((q,qi)=>({
+        id:String(q.id||uid()), type:['question','modifier','secret'].includes(q.type)?q.type:'question',
+        points:Math.max(0,Math.min(100000,Number(q.points)||((qi+1)*100))),
+        text:String(q.text||''), answer:String(q.answer||'')
       }))
     }))
-  };
+  }))};
 }
-function markUsed(room) {
-  const round = room.game.rounds[room.roundIndex];
-  if (!round || !room.current) return;
-  const used = room.usedByRound[round.id] || (room.usedByRound[round.id] = []);
-  if (!used.includes(room.current.questionId)) used.push(room.current.questionId);
+function state(r) {
+ const round=r.game.rounds[r.roundIndex];
+ return {code:r.code,title:r.game.title,game:r.game,players:[...r.players.values()],roundIndex:r.roundIndex,
+  used:round?(r.usedByRound[round.id]||[]):[],current:r.current,buzz:r.buzz,buzzed:r.buzzed,
+  secretChooserId:r.secretChooserId,phase:r.phase,final:r.final,notice:r.notice||''};
 }
-function returnToBoard(room) {
-  const round = room.game.rounds[room.roundIndex];
-  markUsed(room);
-  room.current = null;
-  room.buzz = null;
-  room.buzzed = [];
-  room.secretChooserId = null;
-  room.phase = "board";
-  if (round) {
-    const used = room.usedByRound[round.id] || [];
-    const allQuestions = round.categories.flatMap(c => c.questions);
-    if (allQuestions.length > 0 && allQuestions.every(item => used.includes(item.id)) &&
-        room.roundIndex < room.game.rounds.length - 1) {
-      room.roundIndex += 1;
-    }
-  }
-}
-function publicState(room) {
-  const round = room.game.rounds[room.roundIndex];
-  return {
-    code: room.code,
-    title: room.game.title,
-    game: room.game,
-    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, score: p.score, online: p.online })),
-    roundIndex: room.roundIndex,
-    used: round ? (room.usedByRound[round.id] || []) : [],
-    current: room.current,
-    buzz: room.buzz,
-    buzzed: room.buzzed || [],
-    secretChooserId: room.secretChooserId,
-    phase: room.phase,
-    final: room.final,
-    hostConnected: room.hostConnected,
-    notice: room.notice || ""
-  };
-}
-function broadcast(room) {
-  io.to(room.code).emit("state", publicState(room));
-}
-function roomFor(socket) {
-  return [...rooms.values()].find(r =>
-    r.hostId === socket.id || r.players.has(socket.id) || socket.data.room === r.code
-  );
-}
-io.on("connection", socket => {
-  socket.on("host:create", ({ game } = {}, cb) => {
-    let c = code();
-    while (rooms.has(c)) c = code();
-    const room = {
-      code: c,
-      hostId: socket.id,
-      hostConnected: true,
-      game: cleanGame(game),
-      players: new Map(),
-      roundIndex: 0,
-      usedByRound: {},
-      current: null,
-      buzz: null,
-      buzzed: [],
-      secretChooserId: null,
-      phase: "board",
-      notice: "",
-      final: { enabled: true, stakes: {}, question: "Финальный вопрос", answer: "", resolved: false }
-    };
-    rooms.set(c, room);
-    socket.join(c);
-    socket.data.room = c;
-    socket.data.role = "host";
-    cb?.({ ok: true, code: c, state: publicState(room) });
-  });
-
-  socket.on("player:join", ({ code: c, name } = {}, cb) => {
-    const room = rooms.get(String(c || "").toUpperCase());
-    if (!room) return cb?.({ ok: false, error: "Комната не найдена. Проверьте код." });
-    if (room.players.size >= 8) return cb?.({ ok: false, error: "В комнате уже 8 участников." });
-    const cleanName = String(name || "").trim().slice(0, 30);
-    if (!cleanName) return cb?.({ ok: false, error: "Введите имя." });
-    const id = socket.id;
-    room.players.set(id, { id, name: cleanName, score: 0, online: true });
-    socket.join(room.code);
-    socket.data.room = room.code;
-    socket.data.role = "player";
-    cb?.({ ok: true, state: publicState(room) });
-    broadcast(room);
-  });
-
-  socket.on("state:get", (_, cb) => {
-    const room = roomFor(socket);
-    if (room) cb?.(publicState(room));
-  });
-
-  socket.on("host:game", ({ game } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id) return;
-    room.game = cleanGame(game);
-    room.roundIndex = Math.min(room.roundIndex, Math.max(0, room.game.rounds.length - 1));
-    room.usedByRound = {};
-    room.current = null;
-    room.buzz = null;
-    room.buzzed = [];
-    room.phase = "board";
-    room.notice = "Настройки игры обновлены";
-    broadcast(room);
-  });
-
-  socket.on("host:round", ({ index } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id) return;
-    if (!Number.isInteger(index) || index < 0 || index >= room.game.rounds.length) return;
-    room.roundIndex = index;
-    room.current = null;
-    room.buzz = null;
-    room.buzzed = [];
-    room.phase = "board";
-    room.notice = "";
-    broadcast(room);
-  });
-
-  socket.on("host:question", ({ categoryId, questionId } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id || room.phase === "final") return;
-    const round = room.game.rounds[room.roundIndex];
-    const cat = round?.categories.find(c => c.id === categoryId);
-    const q = cat?.questions.find(item => item.id === questionId);
-    const used = round ? (room.usedByRound[round.id] || []) : [];
-    if (!q || used.includes(q.id)) return;
-    room.current = { categoryId, questionId, question: q, categoryTitle: cat.title };
-    room.buzz = null;
-    room.buzzed = [];
-    room.secretChooserId = null;
-    room.notice = "";
-    room.phase = "question";
-    broadcast(room);
-  });
-
-  socket.on("player:buzz", (_, cb) => {
-    const room = roomFor(socket);
-    if (!room || socket.data.role !== "player" || room.phase !== "question" ||
-        !room.current || room.buzz || room.buzzed.includes(socket.id)) {
-      return cb?.({ ok: false, error: "Сейчас нажать нельзя." });
-    }
-    const player = room.players.get(socket.id);
-    if (!player) return cb?.({ ok: false });
-    const q = room.current.question;
-
-    // Модификатор срабатывает сразу после первого нажатия.
-    if (q.type === "modifier") {
-      const effects = [
-        { type: "flip", label: "ПЛЮС НА МИНУС", detail: "Знак вашего счёта изменён" },
-        { type: "plus", label: "+1000 БАЛЛОВ", detail: "Вам начислено 1000 баллов" },
-        { type: "minus", label: "−1000 БАЛЛОВ", detail: "С вашего счёта снято 1000 баллов" }
-      ];
-      const effect = effects[Math.floor(Math.random() * effects.length)];
-      if (effect.type === "flip") player.score = -player.score;
-      if (effect.type === "plus") player.score += 1000;
-      if (effect.type === "minus") player.score -= 1000;
-      room.notice = `${player.name}: ${effect.label}! ${effect.detail}.`;
-      returnToBoard(room);
-      cb?.({ ok: true, modifier: effect.label });
-      return broadcast(room);
-    }
-
-    room.buzz = { playerId: socket.id, playerName: player.name, at: Date.now() };
-    if (q.type === "secret") {
-      room.secretChooserId = socket.id;
-      room.phase = "secretAssign";
-    }
-    cb?.({ ok: true });
-    broadcast(room);
-  });
-
-  socket.on("host:secretAssign", ({ playerId } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id || room.phase !== "secretAssign" || !room.current) return;
-    const target = room.players.get(playerId);
-    if (!target || playerId === room.secretChooserId) return;
-    room.buzz = { playerId: target.id, playerName: target.name, at: Date.now(), secret: true };
-    room.notice = `Секретный вопрос передан игроку ${target.name}`;
-    room.phase = "question";
-    broadcast(room);
-  });
-
-  socket.on("host:resolve", ({ correct } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id || room.phase !== "question" || !room.current || !room.buzz) return;
-    const q = room.current.question;
-    const player = room.players.get(room.buzz.playerId);
-    if (player) {
-      player.score += correct ? Number(q.points) : -Number(q.points);
-    }
-
-    if (correct || q.type === "secret") {
-      room.notice = player
-        ? (correct ? `${player.name} отвечает верно: +${q.points}` : `${player.name} ответил неверно: −${q.points}`)
-        : "";
-      returnToBoard(room);
-    } else {
-      const failedId = room.buzz.playerId;
-      const failedName = room.buzz.playerName;
-      if (!room.buzzed.includes(failedId)) room.buzzed.push(failedId);
-      room.buzz = null;
-      const eligible = [...room.players.values()].filter(p => p.online && !room.buzzed.includes(p.id));
-      room.notice = `${failedName} ответил неверно. Остальные игроки могут попробовать!`;
-      if (eligible.length === 0) returnToBoard(room);
-    }
-    broadcast(room);
-  });
-
-  socket.on("host:score", ({ playerId, delta } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id) return;
-    const p = room.players.get(playerId);
-    const n = Number(delta);
-    if (p && Number.isFinite(n)) {
-      p.score += Math.trunc(n);
-      broadcast(room);
-    }
-  });
-
-  socket.on("host:final", ({ question, answer } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id) return;
-    room.phase = "final";
-    room.current = null;
-    room.buzz = null;
-    room.final = {
-      enabled: true,
-      question: String(question || "Финальный вопрос"),
-      answer: String(answer || ""),
-      stakes: {},
-      resolved: false
-    };
-    broadcast(room);
-  });
-
-  socket.on("player:stake", ({ amount } = {}, cb) => {
-    const room = roomFor(socket);
-    if (!room || socket.data.role !== "player" || room.phase !== "final" || room.final.resolved) {
-      return cb?.({ ok: false, error: "Ставки сейчас закрыты." });
-    }
-    const p = room.players.get(socket.id);
-    const n = Math.trunc(Number(amount));
-    if (!p || !Number.isFinite(n) || n < 0 || n > Math.max(0, p.score)) {
-      return cb?.({ ok: false, error: "Ставка должна быть от 0 до вашего текущего счёта." });
-    }
-    room.final.stakes[socket.id] = n;
-    cb?.({ ok: true });
-    broadcast(room);
-  });
-
-  socket.on("host:finalResolve", ({ results } = {}) => {
-    const room = roomFor(socket);
-    if (!room || room.hostId !== socket.id || room.phase !== "final" || room.final.resolved) return;
-    for (const p of room.players.values()) {
-      const stake = Number(room.final.stakes[p.id] || 0);
-      if (results && results[p.id] === true) p.score += stake;
-      else if (results && results[p.id] === false) p.score -= stake;
-    }
-    room.final.resolved = true;
-    broadcast(room);
-  });
-
-  socket.on("disconnect", () => {
-    const room = roomFor(socket);
-    if (!room) return;
-    if (room.hostId === socket.id) {
-      room.hostConnected = false;
-      broadcast(room);
-    }
-    const p = room.players.get(socket.id);
-    if (p) {
-      p.online = false;
-      if (room.phase === "question" && room.buzz?.playerId === socket.id) room.buzz = null;
-      if (room.phase === "secretAssign" && room.secretChooserId === socket.id) {
-        room.notice = "Выбравший секретный вопрос отключился. Ведущий может выбрать другого участника.";
-      }
-      broadcast(room);
-    }
-  });
+function send(r){io.to(r.code).emit('state',state(r));}
+function usedCurrent(r){const rd=r.game.rounds[r.roundIndex]; if(!rd||!r.current)return; const a=r.usedByRound[rd.id]||(r.usedByRound[rd.id]=[]); if(!a.includes(r.current.questionId))a.push(r.current.questionId);}
+function backBoard(r){usedCurrent(r);r.current=null;r.buzz=null;r.buzzed=[];r.secretChooserId=null;r.phase='board';}
+function getRoom(s){return rooms.get(s.data.room);}
+io.on('connection',s=>{
+ s.on('host:create',({game}={},cb)=>{let code=makeCode();while(rooms.has(code))code=makeCode();const r={code,hostId:s.id,game:cleanGame(game),players:new Map(),roundIndex:0,usedByRound:{},current:null,buzz:null,buzzed:[],secretChooserId:null,phase:'board',notice:'',final:{question:'Финальный вопрос',answer:'',stakes:{},resolved:false}};rooms.set(code,r);s.join(code);s.data.room=code;s.data.role='host';cb?.({ok:true,state:state(r)});});
+ s.on('player:join',({code,name}={},cb)=>{const r=rooms.get(String(code||'').toUpperCase());if(!r)return cb?.({ok:false,error:'Комната не найдена. Проверьте код.'});if(r.players.size>=8)return cb?.({ok:false,error:'В комнате уже 8 участников.'});name=String(name||'').trim().slice(0,30);if(!name)return cb?.({ok:false,error:'Введите имя.'});const p={id:s.id,name,score:0,online:true};r.players.set(s.id,p);s.join(r.code);s.data.room=r.code;s.data.role='player';cb?.({ok:true,state:state(r)});send(r);});
+ s.on('state:get',(_,cb)=>{const r=getRoom(s);if(r)cb?.(state(r));});
+ s.on('host:game',({game}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id)return;r.game=cleanGame(game);r.roundIndex=0;r.usedByRound={};r.current=null;r.buzz=null;r.buzzed=[];r.phase='board';r.notice='Пакет вопросов обновлён';send(r);});
+ s.on('host:round',({index}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id||!Number.isInteger(index)||index<0||index>=r.game.rounds.length)return;r.roundIndex=index;r.current=null;r.buzz=null;r.buzzed=[];r.phase='board';r.notice='';send(r);});
+ s.on('host:question',({categoryId,questionId}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id||r.phase==='final')return;const rd=r.game.rounds[r.roundIndex],cat=rd?.categories.find(c=>c.id===categoryId),q=cat?.questions.find(x=>x.id===questionId),used=rd?(r.usedByRound[rd.id]||[]):[];if(!q||used.includes(q.id))return;r.current={categoryId,questionId,question:q,categoryTitle:cat.title};r.buzz=null;r.buzzed=[];r.secretChooserId=null;r.phase='question';r.notice='';send(r);});
+ s.on('player:buzz',(_,cb)=>{const r=getRoom(s);if(!r||s.data.role!=='player'||r.phase!=='question'||!r.current||r.buzz||r.buzzed.includes(s.id))return cb?.({ok:false,error:'Сейчас нажать нельзя.'});const p=r.players.get(s.id);if(!p)return cb?.({ok:false});const q=r.current.question;if(q.type==='modifier'){const effects=[['flip','ПЛЮС НА МИНУС'],['plus','+1000 БАЛЛОВ'],['minus','−1000 БАЛЛОВ']];const [type,label]=effects[Math.floor(Math.random()*effects.length)];if(type==='flip')p.score=-p.score;if(type==='plus')p.score+=1000;if(type==='minus')p.score-=1000;r.notice=`${p.name}: ${label}!`;backBoard(r);cb?.({ok:true,modifier:label});send(r);return;}r.buzz={playerId:s.id,playerName:p.name};if(q.type==='secret'){r.secretChooserId=s.id;r.phase='secretAssign';}cb?.({ok:true});send(r);});
+ s.on('host:secretAssign',({playerId}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id||r.phase!=='secretAssign')return;const p=r.players.get(playerId);if(!p||playerId===r.secretChooserId)return;r.buzz={playerId:p.id,playerName:p.name,secret:true};r.notice=`Секретный вопрос получает ${p.name}`;r.phase='question';send(r);});
+ s.on('host:resolve',({correct}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id||r.phase!=='question'||!r.current||!r.buzz)return;const q=r.current.question,p=r.players.get(r.buzz.playerId);if(p)p.score+=correct?Number(q.points):-Number(q.points);if(correct||q.type==='secret'){r.notice=p?`${p.name}: ${correct?'верно':'неверно'} (${correct?'+':'−'}${q.points})`:'';backBoard(r);}else{const failed=r.buzz.playerId,name=r.buzz.playerName;if(!r.buzzed.includes(failed))r.buzzed.push(failed);r.buzz=null;r.notice=`${name} ответил неверно. Остальные могут попробовать!`;const eligible=[...r.players.values()].filter(x=>x.online&&!r.buzzed.includes(x.id));if(!eligible.length)backBoard(r);}send(r);});
+ s.on('host:score',({playerId,delta}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id)return;const p=r.players.get(playerId),n=Number(delta);if(p&&Number.isFinite(n)){p.score+=Math.trunc(n);send(r);}});
+ s.on('host:final',({question,answer}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id)return;r.phase='final';r.current=null;r.buzz=null;r.final={question:String(question||'Финальный вопрос'),answer:String(answer||''),stakes:{},resolved:false};send(r);});
+ s.on('player:stake',({amount}={},cb)=>{const r=getRoom(s);if(!r||s.data.role!=='player'||r.phase!=='final'||r.final.resolved)return cb?.({ok:false,error:'Ставки закрыты.'});const p=r.players.get(s.id),n=Math.trunc(Number(amount));if(!p||!Number.isFinite(n)||n<0||n>Math.max(0,p.score))return cb?.({ok:false,error:'Ставка не может превышать ваш положительный счёт.'});r.final.stakes[s.id]=n;cb?.({ok:true});send(r);});
+ s.on('host:finalResolve',({correct}={})=>{const r=getRoom(s);if(!r||r.hostId!==s.id||r.phase!=='final'||r.final.resolved)return;for(const p of r.players.values()){const n=Number(r.final.stakes[p.id]||0);p.score+=correct?n:-n;}r.final.resolved=true;r.notice='Финал завершён';send(r);});
+ s.on('host:back',()=>{const r=getRoom(s);if(!r||r.hostId!==s.id)return;backBoard(r);send(r);});
+ s.on('disconnect',()=>{const r=getRoom(s);if(!r)return;if(r.players.has(s.id)){r.players.get(s.id).online=false;if(r.buzz?.playerId===s.id){r.buzz=null;if(r.current&&r.phase==='question'){const eligible=[...r.players.values()].filter(p=>p.online&&!r.buzzed.includes(p.id));if(!eligible.length)backBoard(r);}}send(r);}else if(r.hostId===s.id){r.notice='Ведущий отключился';send(r);}});
 });
-
-const port = process.env.PORT || 3000;
-server.listen(port, () => console.log(`Game server listening on ${port}`));
+const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log(`Winter Quiz listening on ${port}`));
